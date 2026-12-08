@@ -27,12 +27,13 @@ export default defineConfig(() => {
       },
       VitePWA({
         registerType: 'autoUpdate',
-        injectRegister: 'auto',
+        injectRegister: 'script-defer',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
+          'pwa-maskable-192x192.png',
           'pwa-maskable-512x512.png',
         ],
         manifest: {
@@ -44,7 +45,7 @@ export default defineConfig(() => {
           start_url: '/',
           scope: '/',
           display: 'standalone',
-          display_override: ['standalone', 'window-controls-overlay'],
+          display_override: ['standalone', 'minimal-ui'],
           orientation: 'portrait-primary',
           dir: 'ltr',
           lang: 'en',
@@ -52,6 +53,9 @@ export default defineConfig(() => {
           background_color: '#070C18',
           categories: ['fitness', 'health', 'lifestyle', 'sports'],
           prefer_related_applications: false,
+          launch_handler: {
+            client_mode: 'auto',
+          },
           icons: [
             {
               src: '/pwa-192x192.png',
@@ -66,10 +70,32 @@ export default defineConfig(() => {
               purpose: 'any',
             },
             {
+              src: '/pwa-maskable-192x192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+            {
               src: '/pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
+            },
+          ],
+          screenshots: [
+            {
+              src: '/screenshot-mobile.png',
+              sizes: '540x960',
+              type: 'image/png',
+              form_factor: 'narrow',
+              label: 'HIIGSI GYM mobile dashboard with Home & Gym workouts',
+            },
+            {
+              src: '/screenshot-desktop.png',
+              sizes: '1280x720',
+              type: 'image/png',
+              form_factor: 'wide',
+              label: 'HIIGSI GYM desktop view with 28-day challenges and 3D studio',
             },
           ],
           shortcuts: [
@@ -102,7 +128,7 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
-          globIgnores: ['**/Screenshot_*.jpg'],
+          globIgnores: ['**/Screenshot_*.jpg', '**/screenshot-*.png'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
           runtimeCaching: [

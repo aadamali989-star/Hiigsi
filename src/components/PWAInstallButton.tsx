@@ -270,3 +270,139 @@ export function OfflineIndicator({ lang }: { lang: AppLanguage }) {
 
   return null;
 }
+
+const BANNER_DISMISSED_KEY = 'hiigsi_install_banner_dismissed_v1';
+
+export function PWAInstallBanner({ lang }: { lang: AppLanguage }) {
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const [dismissed, setDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(BANNER_DISMISSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  if (isInstalled || dismissed || (!isInstallable && !isIOS)) {
+    return null;
+  }
+
+  const isSo = lang === 'so';
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    try {
+      localStorage.setItem(BANNER_DISMISSED_KEY, '1');
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAction = async () => {
+    if (isInstallable) {
+      const ok = await install();
+      if (ok) handleDismiss();
+      return;
+    }
+    setShowIOSGuide(true);
+  };
+
+  return (
+    <>
+      <div
+        role="region"
+        aria-label={isSo ? 'Ku dar shaashadda' : 'Add to home screen'}
+        className="fixed bottom-[calc(6.75rem+env(safe-area-inset-bottom))] lg:bottom-5 left-3 right-3 lg:left-auto lg:right-5 lg:w-[360px] z-40 rounded-2xl bg-[#0A1326]/95 backdrop-blur-md border border-[#1D6BFF]/40 p-3 shadow-2xl shadow-black/40 flex items-center gap-3 text-white"
+      >
+        <img
+          src="/pwa-192x192.png"
+          alt="HIIGSI GYM"
+          className="w-10 h-10 rounded-xl shrink-0 border border-white/15"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-bold truncate">HIIGSI GYM App</div>
+          <div className="text-[11px] text-slate-300 truncate">
+            {isSo
+              ? 'Ku dar shaashadda · Offline'
+              : 'Add to Home Screen · Offline'}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleAction()}
+          className="h-8 px-3 rounded-xl bg-[#1D6BFF] hover:bg-[#1456D9] text-white text-[11px] font-bold shrink-0 cursor-pointer transition-colors"
+        >
+          {isSo ? 'Ku Dar' : 'Install'}
+        </button>
+        <button
+          type="button"
+          onClick={handleDismiss}
+          aria-label="Dismiss"
+          className="p-1 rounded-lg text-slate-400 hover:text-white shrink-0 cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {showIOSGuide && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+          onClick={() => setShowIOSGuide(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-[#0E172A] border border-slate-800 p-6 shadow-2xl space-y-4 text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold">
+                {isSo ? 'Ku dar shaashadda iPhone' : 'Add to iPhone Home Screen'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowIOSGuide(false)}
+                aria-label="Close"
+                className="p-1 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {isSo ? (
+                <>
+                  1. Taabo <strong>Share</strong>{' '}
+                  <Share className="w-3.5 h-3.5 inline -mt-0.5 text-[#60A5FA]" />{' '}
+                  ee Safari.
+                  <br />
+                  2. Dooro <strong>Add to Home Screen</strong>.
+                  <br />
+                  3. Taabo <strong>Add</strong>.
+                </>
+              ) : (
+                <>
+                  1. Tap <strong>Share</strong>{' '}
+                  <Share className="w-3.5 h-3.5 inline -mt-0.5 text-[#60A5FA]" />{' '}
+                  in Safari.
+                  <br />
+                  2. Tap <strong>Add to Home Screen</strong>.
+                  <br />
+                  3. Tap <strong>Add</strong>.
+                </>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setShowIOSGuide(false);
+                handleDismiss();
+              }}
+              className="w-full h-10 rounded-xl bg-[#1D6BFF] text-white text-xs font-bold cursor-pointer"
+            >
+              {isSo ? 'Fahmay' : 'Got it'}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

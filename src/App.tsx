@@ -33,6 +33,7 @@ import { ChallengeDetailModal } from './components/ChallengeDetailModal';
 import { ActiveSession, WorkoutPlayer } from './components/WorkoutPlayer';
 import {
   OfflineIndicator,
+  PWAInstallBanner,
   PWAInstallButton,
 } from './components/PWAInstallButton';
 
@@ -471,6 +472,9 @@ export default function App() {
           <span>{t(lang, 'footerRight')}</span>
         </div>
       </footer>
+
+      {/* Dismissible Home-Screen Install Prompt Banner */}
+      <PWAInstallBanner lang={lang} />
 
       {/* Fixed Mobile Bottom Navigation Bar (raised to clear hosting badges) */}
       <nav
