@@ -18,6 +18,7 @@ import {
 } from '../types/workout';
 import { AuthResult } from '../hooks/useAuth';
 import { HiigsiLogo } from './HiigsiLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface LoginViewProps {
   lang: AppLanguage;
@@ -139,18 +140,21 @@ export function LoginView({
       {/* Subtle Top Bar */}
       <header className="px-5 sm:px-8 h-16 flex items-center justify-between max-w-6xl w-full mx-auto">
         <HiigsiLogo />
-        <button
-          onClick={onToggleLanguage}
-          className="h-9 px-3 rounded-xl border border-slate-800 bg-[#0E172A] hover:bg-[#16223C] text-xs font-mono font-bold tracking-wide cursor-pointer"
-        >
-          <span className={lang === 'en' ? 'text-[#1D6BFF]' : 'text-slate-400'}>
-            ENG
-          </span>
-          <span className="text-slate-500 mx-0.5">/</span>
-          <span className={lang === 'so' ? 'text-[#FF6B1A]' : 'text-slate-400'}>
-            SO
-          </span>
-        </button>
+        <div className="flex items-center gap-2">
+          <PWAInstallButton lang={lang} />
+          <button
+            onClick={onToggleLanguage}
+            className="h-9 px-3 rounded-xl border border-slate-800 bg-[#0E172A] hover:bg-[#16223C] text-xs font-mono font-bold tracking-wide cursor-pointer"
+          >
+            <span className={lang === 'en' ? 'text-[#1D6BFF]' : 'text-slate-400'}>
+              ENG
+            </span>
+            <span className="text-slate-500 mx-0.5">/</span>
+            <span className={lang === 'so' ? 'text-[#FF6B1A]' : 'text-slate-400'}>
+              SO
+            </span>
+          </button>
+        </div>
       </header>
 
       {/* Main Centered Split */}

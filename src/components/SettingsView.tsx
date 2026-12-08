@@ -6,6 +6,7 @@ import {
   MessageCircle,
   Mic,
   Moon,
+  Smartphone,
   Sun,
   Timer,
   Trash2,
@@ -17,6 +18,7 @@ import { formatWhatsAppUrl, t } from '../data/i18n';
 import { CoachProfile, SoundTheme, UserSettings } from '../types/workout';
 import { playTimerBeep, speakCoachCue } from '../utils/sound';
 import { CroppedPortrait } from './ImageCropperModal';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -73,6 +75,28 @@ export function SettingsView({
             : 'Manage language (ENG/SO), theme, sounds, site coach, and developer contact.'}
         </p>
       </div>
+
+      {/* Download Offline App Card */}
+      <section className="rounded-3xl bg-gradient-to-r from-[#0B1E47] to-[#0E172A] border border-[#1D6BFF]/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-white shadow-lg">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#1D6BFF]/20 border border-[#1D6BFF]/40 text-[#60A5FA] flex items-center justify-center shrink-0">
+            <Smartphone className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-sm font-bold">
+              {isSo ? 'Soo Deji App-ka (Offline)' : 'Download HIIGSI GYM App'}
+            </div>
+            <div className="text-xs text-slate-300 mt-0.5">
+              {isSo
+                ? 'Ku rakib taleefankaaga ama kumbuyuutarkaaga si aad u isticmaasho internet la’aan.'
+                : 'Install on your phone or computer to train anytime without internet.'}
+            </div>
+          </div>
+        </div>
+        <div className="self-start sm:self-auto shrink-0">
+          <PWAInstallButton lang={lang} variant="full" />
+        </div>
+      </section>
 
       {/* Core App Preferences */}
       <section className="rounded-3xl bg-white dark:bg-[#0E172A] border border-slate-200/90 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
