@@ -1,0 +1,73 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "HIIGSI GYM member or admin profile and fitness preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40, "description": "Login name / handle" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Display name shown on profile" },
+        "email": { "type": "string", "format": "email", "description": "Account email" },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "Access role" },
+        "fitnessLevel": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "goal": { "type": "string", "enum": ["Build Muscle", "Lose Weight", "Stay Fit", "Strength"] },
+        "preferredMode": { "type": "string", "enum": ["home", "gym"] },
+        "weeklyGoal": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "age": { "type": "number" },
+        "bio": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "role", "fitnessLevel", "goal", "preferredMode", "weeklyGoal", "createdAt", "updatedAt"]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "A completed workout session belonging to a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "dateISO": { "type": "string", "format": "date-time" },
+        "mode": { "type": "string", "enum": ["home", "gym"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 40 },
+        "durationSec": { "type": "number" },
+        "calories": { "type": "number" },
+        "setsCompleted": { "type": "number" },
+        "exercisesCount": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "dateISO", "mode", "title", "category", "durationSec", "calories", "setsCompleted", "exercisesCount"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global site coach, sound defaults, and custom exercise overrides managed by admins.",
+      "type": "object",
+      "properties": {
+        "coachName": { "type": "string", "maxLength": 80 },
+        "coachTitle": { "type": "string", "maxLength": 80 },
+        "coachSpecialty": { "type": "string", "maxLength": 120 },
+        "coachBio": { "type": "string", "maxLength": 400 },
+        "coachWhatsapp": { "type": "string", "maxLength": 24 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "User's completed workout logs subcollection."
+    },
+    "/config/{docId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Global site configuration readable by authenticated users and writable by admins."
+    }
+  }
+}

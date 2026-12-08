@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'aadamali989@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isAuthenticated()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'username', 'displayName', 'role',
+          'fitnessLevel', 'goal', 'preferredMode', 'weeklyGoal',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'displayName', 'email', 'role',
+          'fitnessLevel', 'goal', 'preferredMode', 'weeklyGoal',
+          'heightCm', 'weightKg', 'age', 'bio',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 40
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && data.role in ['user', 'admin']
+        && data.fitnessLevel in ['Beginner', 'Intermediate', 'Advanced']
+        && data.goal in ['Build Muscle', 'Lose Weight', 'Stay Fit', 'Strength']
+        && data.preferredMode in ['home', 'gym']
+        && data.weeklyGoal is number && data.weeklyGoal >= 1 && data.weeklyGoal <= 7
+        && (!('heightCm' in data) || (data.heightCm is number && data.heightCm >= 0 && data.heightCm <= 300))
+        && (!('weightKg' in data) || (data.weightKg is number && data.weightKg >= 0 && data.weightKg <= 400))
+        && (!('age' in data) || (data.age is number && data.age >= 0 && data.age <= 120))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidWorkoutLog(data, userId, workoutId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'dateISO', 'mode', 'title',
+          'category', 'durationSec', 'calories', 'setsCompleted', 'exercisesCount'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'dateISO', 'mode', 'title',
+          'category', 'durationSec', 'calories', 'setsCompleted', 'exercisesCount',
+          'exerciseNames', 'challengeId', 'challengeDay'
+        ])
+        && data.id == workoutId
+        && data.ownerId == userId
+        && data.dateISO is string && data.dateISO.size() <= 40
+        && data.mode in ['home', 'gym']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 86400
+        && data.calories is number && data.calories >= 0 && data.calories <= 10000
+        && data.setsCompleted is number && data.setsCompleted >= 0 && data.setsCompleted <= 500
+        && data.exercisesCount is number && data.exercisesCount >= 0 && data.exercisesCount <= 100
+        && (!('exerciseNames' in data) || (data.exerciseNames is list && data.exerciseNames.size() <= 50))
+        && (!('challengeId' in data) || (data.challengeId is string && data.challengeId.size() <= 80))
+        && (!('challengeDay' in data) || (data.challengeDay is number && data.challengeDay >= 1 && data.challengeDay <= 60));
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll(['updatedAt'])
+        && data.keys().hasOnly([
+          'coachName', 'coachTitle', 'coachSpecialty',
+          'coachBio', 'coachWhatsapp', 'updatedAt'
+        ])
+        && (!('coachName' in data) || (data.coachName is string && data.coachName.size() <= 80))
+        && (!('coachTitle' in data) || (data.coachTitle is string && data.coachTitle.size() <= 80))
+        && (!('coachSpecialty' in data) || (data.coachSpecialty is string && data.coachSpecialty.size() <= 120))
+        && (!('coachBio' in data) || (data.coachBio is string && data.coachBio.size() <= 400))
+        && (!('coachWhatsapp' in data) || (data.coachWhatsapp is string && data.coachWhatsapp.size() <= 24))
+        && data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    // ===============================================================
+    // Collections
+    // ===============================================================
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && (request.resource.data.role == 'user' || isBootstrappedAdmin());
+      allow update: if (isOwner(userId) || isAdmin())
+        && isValidUserProfile(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (request.resource.data.role == resource.data.role || isAdmin());
+      allow delete: if isAdmin();
+
+      match /workouts/{workoutId} {
+        allow get, list: if (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow create: if isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidWorkoutLog(request.resource.data, userId, workoutId);
+        allow update: if isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidWorkoutLog(request.resource.data, userId, workoutId)
+          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.id == resource.data.id;
+        allow delete: if (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+
+    match /config/{docId} {
+      allow get, list: if isAuthenticated();
+      allow create, update: if isAdmin() && isValidAppConfig(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Deny everything else by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
