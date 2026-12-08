@@ -169,6 +169,7 @@ export interface UserProfile {
   uid: string;
   username: string;
   displayName: string;
+  phone?: string;
   email?: string;
   role: UserRole;
   fitnessLevel: DifficultyLevel;

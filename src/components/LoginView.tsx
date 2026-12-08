@@ -6,6 +6,7 @@ import {
   EyeOff,
   Home,
   Lock,
+  Phone,
   ShieldCheck,
   User,
 } from 'lucide-react';
@@ -15,29 +16,23 @@ import {
   FitnessGoal,
   WorkoutMode,
 } from '../types/workout';
+import { AuthResult } from '../hooks/useAuth';
 import { HiigsiLogo } from './HiigsiLogo';
 
 interface LoginViewProps {
   lang: AppLanguage;
+  adminExists: boolean;
   onToggleLanguage: () => void;
-  onSignIn: (
-    nameOrEmail: string,
-    password: string,
-    options?: { asAdminPortal?: boolean }
-  ) => Promise<{ ok: boolean; error?: string; role?: 'user' | 'admin' }>;
-  onRegister: (params: {
+  onMemberSignIn: (name: string, phone: string) => Promise<AuthResult>;
+  onMemberRegister: (params: {
     name: string;
-    password: string;
+    phone: string;
     fitnessLevel: DifficultyLevel;
     goal: FitnessGoal;
     preferredMode: WorkoutMode;
-    asAdmin?: boolean;
-  }) => Promise<{ ok: boolean; error?: string; role?: 'user' | 'admin' }>;
-  onGoogleSignIn: () => Promise<{
-    ok: boolean;
-    error?: string;
-    role?: 'user' | 'admin';
-  }>;
+  }) => Promise<AuthResult>;
+  onAdminSignIn: (adminName: string, password: string) => Promise<AuthResult>;
+  onAdminSetup: (adminName: string, password: string) => Promise<AuthResult>;
   onSuccess: (role?: 'user' | 'admin', openAdmin?: boolean) => void;
 }
 
@@ -52,68 +47,87 @@ const LEVELS: DifficultyLevel[] = ['Beginner', 'Intermediate', 'Advanced'];
 
 export function LoginView({
   lang,
+  adminExists,
   onToggleLanguage,
-  onSignIn,
-  onRegister,
-  onGoogleSignIn,
+  onMemberSignIn,
+  onMemberRegister,
+  onAdminSignIn,
+  onAdminSetup,
   onSuccess,
 }: LoginViewProps) {
-  const [tab, setTab] = useState<'login' | 'register'>('login');
   const [portal, setPortal] = useState<'member' | 'admin'>('member');
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [memberTab, setMemberTab] = useState<'login' | 'register'>('login');
+
+  // Member fields (ONLY Name + Phone Number)
+  const [memberName, setMemberName] = useState('');
+  const [phone, setPhone] = useState('');
   const [fitnessLevel, setFitnessLevel] = useState<DifficultyLevel>('Beginner');
   const [goal, setGoal] = useState<FitnessGoal>('Build Muscle');
   const [preferredMode, setPreferredMode] = useState<WorkoutMode>('home');
+
+  // Single Admin fields (Unique Name + Password)
+  const [adminName, setAdminName] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const isSo = lang === 'so';
+  const isAdminSetup = portal === 'admin' && !adminExists;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setBusy(true);
     try {
-      if (tab === 'login') {
-        const res = await onSignIn(name, password, {
-          asAdminPortal: portal === 'admin',
-        });
-        if (!res.ok) {
-          setError(res.error || 'Sign in failed.');
+      if (portal === 'member') {
+        if (memberTab === 'login') {
+          const res = await onMemberSignIn(memberName, phone);
+          if (!res.ok) {
+            setError(res.error || 'Sign in failed.');
+          } else {
+            onSuccess('user', false);
+          }
         } else {
-          onSuccess(res.role, portal === 'admin' && res.role === 'admin');
+          const res = await onMemberRegister({
+            name: memberName,
+            phone,
+            fitnessLevel,
+            goal,
+            preferredMode,
+          });
+          if (!res.ok) {
+            setError(res.error || 'Registration failed.');
+          } else {
+            onSuccess('user', false);
+          }
         }
       } else {
-        const res = await onRegister({
-          name,
-          password,
-          fitnessLevel,
-          goal,
-          preferredMode,
-          asAdmin: portal === 'admin',
-        });
-        if (!res.ok) {
-          setError(res.error || 'Registration failed.');
+        if (!adminExists) {
+          if (adminPassword !== adminConfirmPassword) {
+            setError(
+              isSo
+                ? 'Labada password isma laha.'
+                : 'Passwords do not match.'
+            );
+            return;
+          }
+          const res = await onAdminSetup(adminName, adminPassword);
+          if (!res.ok) {
+            setError(res.error || 'Admin setup failed.');
+          } else {
+            onSuccess('admin', true);
+          }
         } else {
-          onSuccess(res.role, portal === 'admin' && res.role === 'admin');
+          const res = await onAdminSignIn(adminName, adminPassword);
+          if (!res.ok) {
+            setError(res.error || 'Invalid admin name or password.');
+          } else {
+            onSuccess('admin', true);
+          }
         }
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleGoogle = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      const res = await onGoogleSignIn();
-      if (!res.ok) {
-        setError(res.error || 'Google sign-in failed.');
-      } else {
-        onSuccess(res.role, portal === 'admin' && res.role === 'admin');
       }
     } finally {
       setBusy(false);
@@ -145,7 +159,7 @@ export function LoginView({
           {/* Left Athletic Showcase */}
           <div className="hidden lg:flex lg:col-span-6 flex-col justify-between rounded-3xl overflow-hidden relative min-h-[540px] p-8 border border-slate-800 bg-[#0A1326]">
             <img
-              src="/src/assets/images/challenge_massive_body.jpg"
+              src="/src/assets/images/challenge_home_massive_1796646542873.jpg"
               alt="HIIGSI GYM training"
               className="absolute inset-0 w-full h-full object-cover object-top opacity-45"
             />
@@ -173,8 +187,8 @@ export function LoginView({
               </h1>
               <p className="text-sm text-slate-300 leading-relaxed max-w-md">
                 {isSo
-                  ? 'Gal akoonkaaga si aad u kaydiso horumarkaaga, u daawato dhaqdhaqaaqa 3D ee muruqyada, una maamusho qorshahaaga maalinlaha ah.'
-                  : 'Sign in to access guided Home and Gym workouts, 14 realistic interactive 3D human animations with muscle highlighting, and synced workout history.'}
+                  ? 'Ku gal magacaaga iyo lambarkaaga si aad u bilowdo tababarka Guriga & Gym-ka, u daawato dhaqdhaqaaqa 3D ee muruqyada, una kaydiso horumarkaaga.'
+                  : 'Sign in with your name and phone number to access guided Home and Gym workouts, 14 realistic 3D human animations, and saved workout history.'}
               </p>
 
               <div className="grid grid-cols-3 gap-3 pt-2">
@@ -209,7 +223,7 @@ export function LoginView({
           {/* Right Auth Form Card */}
           <div className="lg:col-span-6 w-full max-w-md mx-auto">
             <div className="rounded-3xl bg-[#0E172A] border border-slate-800 p-6 sm:p-8 shadow-2xl space-y-6">
-              {/* Portal Selector: Member vs Separate Admin Panel */}
+              {/* Portal Selector: Member (Name + Number) vs Single Admin (Unique Name + Password) */}
               <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#070C18] border border-slate-800">
                 <button
                   type="button"
@@ -245,12 +259,16 @@ export function LoginView({
 
               <div>
                 <h2 className="font-display text-3xl font-extrabold tracking-tight leading-none">
-                  {tab === 'login'
-                    ? portal === 'admin'
+                  {portal === 'admin'
+                    ? isAdminSetup
                       ? isSo
-                        ? 'GALITAANKA ADMIN'
-                        : 'ADMIN SIGN IN'
+                        ? 'SAMEE ADMIN-KA KELIYA'
+                        : 'ADMIN SETUP'
                       : isSo
+                      ? 'GALITAANKA ADMIN'
+                      : 'ADMIN SIGN IN'
+                    : memberTab === 'login'
+                    ? isSo
                       ? 'KU SOO DHAWOOW'
                       : 'WELCOME BACK'
                     : isSo
@@ -258,158 +276,255 @@ export function LoginView({
                     : 'CREATE ACCOUNT'}
                 </h2>
                 <p className="text-xs text-slate-400 mt-1.5">
-                  {tab === 'login'
+                  {portal === 'admin'
+                    ? isAdminSetup
+                      ? isSo
+                        ? 'Hal qof oo keliya ayaa noqon kara Admin. Deji magac gaar ah iyo password adag (mar keliya).'
+                        : 'Only one Admin account is allowed. Set your unique admin name and password once.'
+                      : isSo
+                      ? 'Geli magaca gaarka ah iyo password-ka Admin-ka. Hal admin oo keliya ayaa la ogol yahay.'
+                      : 'Enter the unique admin name and password. Restricted to the single registered admin.'
+                    : memberTab === 'login'
                     ? isSo
-                      ? 'Geli magacaaga iyo furaha sirta ah (password) si aad u bilowdo.'
-                      : 'Enter your name and password to continue to HIIGSI GYM.'
+                      ? 'Geli magacaaga iyo lambarkaaga taleefanka si aad u gasho.'
+                      : 'Enter your name and phone number to continue to HIIGSI GYM.'
                     : isSo
-                    ? 'Isdiiwaangeli si aad u kaydiso profile-kaaga iyo tababarrada.'
-                    : 'Set up your personal profile, goal, and preferred workout mode.'}
+                    ? 'Isdiiwaangeli adigoo gelinaya magacaaga iyo lambarkaaga taleefanka.'
+                    : 'Register with your name and phone number to save your progress.'}
                 </p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Name / Username */}
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="auth-name"
-                    className="block text-xs font-semibold text-slate-300"
-                  >
-                    {isSo ? 'Magaca (Name / Email)' : 'Name or Email'}
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="auth-name"
-                      type="text"
-                      required
-                      autoComplete="username"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder={
-                        portal === 'admin'
-                          ? 'admin or email'
-                          : isSo
-                          ? 'Geli magacaaga...'
-                          : 'Enter your name...'
-                      }
-                      className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#070C18] border border-slate-700/90 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#1D6BFF]"
-                    />
-                  </div>
-                </div>
-
-                {/* Password */}
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="auth-password"
-                    className="block text-xs font-semibold text-slate-300"
-                  >
-                    {isSo ? 'Furaha Sirta (Password)' : 'Password'}
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="auth-password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      minLength={tab === 'register' ? 6 : 4}
-                      autoComplete={
-                        tab === 'login' ? 'current-password' : 'new-password'
-                      }
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full h-12 pl-10 pr-11 rounded-xl bg-[#070C18] border border-slate-700/90 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#1D6BFF]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((s) => !s)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" />
-                      ) : (
-                        <Eye className="w-4 h-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Extra Registration Preferences */}
-                {tab === 'register' && (
-                  <div className="space-y-3 pt-1">
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-semibold text-slate-400">
-                          {isSo ? 'Heerka' : 'Fitness Level'}
-                        </label>
-                        <select
-                          value={fitnessLevel}
-                          onChange={(e) =>
-                            setFitnessLevel(e.target.value as DifficultyLevel)
+                {portal === 'member' ? (
+                  <>
+                    {/* Member Name */}
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="member-name"
+                        className="block text-xs font-semibold text-slate-300"
+                      >
+                        {isSo ? 'Magacaaga (Name)' : 'Full Name'}
+                      </label>
+                      <div className="relative">
+                        <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="member-name"
+                          type="text"
+                          required
+                          minLength={2}
+                          autoComplete="name"
+                          value={memberName}
+                          onChange={(e) => setMemberName(e.target.value)}
+                          placeholder={
+                            isSo ? 'Geli magacaaga...' : 'Enter your name...'
                           }
-                          className="w-full h-10 px-3 rounded-xl bg-[#070C18] border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-[#1D6BFF]"
-                        >
-                          {LEVELS.map((l) => (
-                            <option key={l} value={l}>
-                              {l}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-semibold text-slate-400">
-                          {isSo ? 'Hadafka' : 'Primary Goal'}
-                        </label>
-                        <select
-                          value={goal}
-                          onChange={(e) =>
-                            setGoal(e.target.value as FitnessGoal)
-                          }
-                          className="w-full h-10 px-3 rounded-xl bg-[#070C18] border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-[#1D6BFF]"
-                        >
-                          {GOALS.map((g) => (
-                            <option key={g} value={g}>
-                              {g}
-                            </option>
-                          ))}
-                        </select>
+                          className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#070C18] border border-slate-700/90 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#1D6BFF]"
+                        />
                       </div>
                     </div>
 
-                    <div className="space-y-1">
-                      <span className="text-[11px] font-semibold text-slate-400">
-                        {isSo ? 'Qaabka Tababarka' : 'Preferred Mode'}
-                      </span>
-                      <div className="grid grid-cols-2 gap-2">
+                    {/* Member Phone Number */}
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="member-phone"
+                        className="block text-xs font-semibold text-slate-300"
+                      >
+                        {isSo ? 'Lambarka Taleefanka (Number)' : 'Phone Number'}
+                      </label>
+                      <div className="relative">
+                        <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="member-phone"
+                          type="tel"
+                          inputMode="tel"
+                          required
+                          minLength={7}
+                          maxLength={20}
+                          autoComplete="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder={
+                            isSo ? 'Tusaale: 613378863' : 'e.g. 613378863'
+                          }
+                          className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#070C18] border border-slate-700/90 text-sm font-mono text-white placeholder:font-sans placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#1D6BFF]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Extra Registration Preferences */}
+                    {memberTab === 'register' && (
+                      <div className="space-y-3 pt-1">
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-slate-400">
+                              {isSo ? 'Heerka' : 'Fitness Level'}
+                            </label>
+                            <select
+                              value={fitnessLevel}
+                              onChange={(e) =>
+                                setFitnessLevel(e.target.value as DifficultyLevel)
+                              }
+                              className="w-full h-10 px-3 rounded-xl bg-[#070C18] border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-[#1D6BFF]"
+                            >
+                              {LEVELS.map((l) => (
+                                <option key={l} value={l}>
+                                  {l}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-semibold text-slate-400">
+                              {isSo ? 'Hadafka' : 'Primary Goal'}
+                            </label>
+                            <select
+                              value={goal}
+                              onChange={(e) =>
+                                setGoal(e.target.value as FitnessGoal)
+                              }
+                              className="w-full h-10 px-3 rounded-xl bg-[#070C18] border border-slate-700 text-xs text-white focus:outline-none focus:ring-2 focus:ring-[#1D6BFF]"
+                            >
+                              {GOALS.map((g) => (
+                                <option key={g} value={g}>
+                                  {g}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            {isSo ? 'Qaabka Tababarka' : 'Preferred Mode'}
+                          </span>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setPreferredMode('home')}
+                              className={`h-9 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer ${
+                                preferredMode === 'home'
+                                  ? 'bg-[#1D6BFF]/20 border-[#1D6BFF] text-[#60A5FA]'
+                                  : 'bg-[#070C18] border-slate-700 text-slate-400'
+                              }`}
+                            >
+                              <Home className="w-3.5 h-3.5" />
+                              <span>{isSo ? 'Guriga' : 'Home'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPreferredMode('gym')}
+                              className={`h-9 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer ${
+                                preferredMode === 'gym'
+                                  ? 'bg-[#FF6B1A]/20 border-[#FF6B1A] text-[#FF8A47]'
+                                  : 'bg-[#070C18] border-slate-700 text-slate-400'
+                              }`}
+                            >
+                              <Dumbbell className="w-3.5 h-3.5" />
+                              <span>Gym</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {/* Single Admin Unique Name */}
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="admin-name"
+                        className="block text-xs font-semibold text-slate-300"
+                      >
+                        {isSo ? 'Magaca Gaarka ah ee Admin' : 'Unique Admin Name'}
+                      </label>
+                      <div className="relative">
+                        <ShieldCheck className="w-4 h-4 text-[#FF8A47] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="admin-name"
+                          type="text"
+                          required
+                          minLength={isAdminSetup ? 3 : 2}
+                          autoComplete="username"
+                          value={adminName}
+                          onChange={(e) => setAdminName(e.target.value)}
+                          placeholder={
+                            isSo
+                              ? 'Geli magaca Admin...'
+                              : 'Enter unique admin name...'
+                          }
+                          className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#070C18] border border-slate-700/90 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#FF6B1A]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Single Admin Password */}
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="admin-password"
+                        className="block text-xs font-semibold text-slate-300"
+                      >
+                        {isSo ? 'Furaha Sirta (Password)' : 'Admin Password'}
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="admin-password"
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          minLength={isAdminSetup ? 6 : 4}
+                          autoComplete={
+                            isAdminSetup ? 'new-password' : 'current-password'
+                          }
+                          value={adminPassword}
+                          onChange={(e) => setAdminPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full h-12 pl-10 pr-11 rounded-xl bg-[#070C18] border border-slate-700/90 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#FF6B1A]"
+                        />
                         <button
                           type="button"
-                          onClick={() => setPreferredMode('home')}
-                          className={`h-9 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer ${
-                            preferredMode === 'home'
-                              ? 'bg-[#1D6BFF]/20 border-[#1D6BFF] text-[#60A5FA]'
-                              : 'bg-[#070C18] border-slate-700 text-slate-400'
-                          }`}
+                          onClick={() => setShowPassword((s) => !s)}
+                          aria-label={
+                            showPassword ? 'Hide password' : 'Show password'
+                          }
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
                         >
-                          <Home className="w-3.5 h-3.5" />
-                          <span>{isSo ? 'Guriga' : 'Home'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setPreferredMode('gym')}
-                          className={`h-9 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer ${
-                            preferredMode === 'gym'
-                              ? 'bg-[#FF6B1A]/20 border-[#FF6B1A] text-[#FF8A47]'
-                              : 'bg-[#070C18] border-slate-700 text-slate-400'
-                          }`}
-                        >
-                          <Dumbbell className="w-3.5 h-3.5" />
-                          <span>Gym</span>
+                          {showPassword ? (
+                            <EyeOff className="w-4 h-4" />
+                          ) : (
+                            <Eye className="w-4 h-4" />
+                          )}
                         </button>
                       </div>
                     </div>
-                  </div>
+
+                    {/* Confirm password only during one-time single-admin setup */}
+                    {isAdminSetup && (
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="admin-password-confirm"
+                          className="block text-xs font-semibold text-slate-300"
+                        >
+                          {isSo ? 'Xaqiiji Password-ka' : 'Confirm Password'}
+                        </label>
+                        <div className="relative">
+                          <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            id="admin-password-confirm"
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            minLength={6}
+                            autoComplete="new-password"
+                            value={adminConfirmPassword}
+                            onChange={(e) =>
+                              setAdminConfirmPassword(e.target.value)
+                            }
+                            placeholder="••••••••"
+                            className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#070C18] border border-slate-700/90 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#FF6B1A]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
 
                 {error && (
@@ -432,7 +547,15 @@ export function LoginView({
                       ? isSo
                         ? 'Fadlan sug...'
                         : 'PLEASE WAIT...'
-                      : tab === 'login'
+                      : portal === 'admin'
+                      ? isAdminSetup
+                        ? isSo
+                          ? 'KAYDI ADMIN-KA'
+                          : 'CREATE SINGLE ADMIN'
+                        : isSo
+                        ? 'GAL ADMIN PANEL'
+                        : 'ADMIN SIGN IN'
+                      : memberTab === 'login'
                       ? isSo
                         ? 'GAL'
                         : 'SIGN IN'
@@ -444,74 +567,51 @@ export function LoginView({
                 </button>
               </form>
 
-              <div className="relative flex items-center gap-3">
-                <div className="flex-1 h-px bg-slate-800" />
-                <span className="text-[11px] text-slate-500 font-medium">
-                  {isSo ? 'ama' : 'or'}
-                </span>
-                <div className="flex-1 h-px bg-slate-800" />
-              </div>
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleGoogle}
-                className="w-full h-11 rounded-xl bg-white hover:bg-slate-100 text-[#0A101F] text-xs font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  />
-                </svg>
-                <span>
-                  {isSo ? 'Ku gal Google' : 'Continue with Google'}
-                </span>
-              </button>
-
-              <div className="text-center text-xs text-slate-400">
-                {tab === 'login' ? (
-                  <>
-                    {isSo ? 'Akoon ma lihid? ' : 'New to HIIGSI GYM? '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTab('register');
-                        setError('');
-                      }}
-                      className="text-[#60A5FA] font-semibold hover:underline cursor-pointer"
-                    >
-                      {isSo ? 'Samayso akoon' : 'Create Account'}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {isSo ? 'Akoon hore ma leedahay? ' : 'Already have an account? '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTab('login');
-                        setError('');
-                      }}
-                      className="text-[#60A5FA] font-semibold hover:underline cursor-pointer"
-                    >
-                      {isSo ? 'Gal hadda' : 'Sign In'}
-                    </button>
-                  </>
-                )}
-              </div>
+              {portal === 'member' ? (
+                <div className="text-center text-xs text-slate-400">
+                  {memberTab === 'login' ? (
+                    <>
+                      {isSo ? 'Akoon ma lihid? ' : 'New to HIIGSI GYM? '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMemberTab('register');
+                          setError('');
+                        }}
+                        className="text-[#60A5FA] font-semibold hover:underline cursor-pointer"
+                      >
+                        {isSo ? 'Samayso akoon' : 'Create Account'}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {isSo
+                        ? 'Akoon hore ma leedahay? '
+                        : 'Already have an account? '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMemberTab('login');
+                          setError('');
+                        }}
+                        className="text-[#60A5FA] font-semibold hover:underline cursor-pointer"
+                      >
+                        {isSo ? 'Gal hadda' : 'Sign In'}
+                      </button>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-xl bg-[#FF6B1A]/10 border border-[#FF6B1A]/25 px-3.5 py-2.5 text-[11px] text-slate-300 text-center">
+                  {adminExists
+                    ? isSo
+                      ? 'Admin-ka keliya waa la sameeyay. Lama sameyn karo Admin kale.'
+                      : 'Single admin account is locked. No additional admins can be registered.'
+                    : isSo
+                    ? 'Fiiro gaar ah: Marka aad sameyso Admin-kan, diiwaangelinta Admin waa la xirayaa.'
+                    : 'Note: Once created, admin registration is permanently locked to this single account.'}
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BarChart3,
   Box,
@@ -31,17 +31,23 @@ import { AdminPageView } from './components/AdminPageView';
 import { PlanDetailModal } from './components/PlanDetailModal';
 import { ChallengeDetailModal } from './components/ChallengeDetailModal';
 import { ActiveSession, WorkoutPlayer } from './components/WorkoutPlayer';
+import {
+  OfflineIndicator,
+  PWAInstallButton,
+} from './components/PWAInstallButton';
 
 export default function App() {
   const {
     profile,
     authReady,
+    adminExists,
     isAdmin,
     allUsers,
     loadAllUsers,
-    signInWithNamePassword,
-    registerWithNamePassword,
-    signInWithGoogle,
+    signInMember,
+    registerMember,
+    signInAdmin,
+    registerSingleAdmin,
     updateUserProfile,
     logout,
   } = useAuth();
@@ -90,6 +96,26 @@ export default function App() {
   const lang = settings.language;
   const isSo = lang === 'so';
 
+  // Support PWA launcher shortcut query parameters (?mode=home|gym, ?tab=studio)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const qMode = params.get('mode');
+    const qTab = params.get('tab');
+    if (qMode === 'home' || qMode === 'gym') {
+      setMode(qMode);
+    }
+    if (
+      qTab === 'training' ||
+      qTab === 'studio' ||
+      qTab === 'discover' ||
+      qTab === 'report' ||
+      qTab === 'profile' ||
+      qTab === 'settings'
+    ) {
+      setActiveTab(qTab);
+    }
+  }, [setMode]);
+
   // Wait briefly for Firebase Auth state restoration
   if (!authReady) {
     return (
@@ -102,19 +128,24 @@ export default function App() {
     );
   }
 
-  // Dedicated Login Page (Name & Password + separate Admin Portal switch)
+  // Dedicated Login Page (Members: Name & Number | Single Admin: Unique Name & Password)
   if (!profile) {
     return (
-      <LoginView
-        lang={lang}
-        onToggleLanguage={toggleLanguage}
-        onSignIn={signInWithNamePassword}
-        onRegister={registerWithNamePassword}
-        onGoogleSignIn={signInWithGoogle}
-        onSuccess={(_role, openAdmin) => {
-          setActiveTab(openAdmin ? 'admin' : 'training');
-        }}
-      />
+      <>
+        <OfflineIndicator lang={lang} />
+        <LoginView
+          lang={lang}
+          adminExists={adminExists}
+          onToggleLanguage={toggleLanguage}
+          onMemberSignIn={signInMember}
+          onMemberRegister={registerMember}
+          onAdminSignIn={signInAdmin}
+          onAdminSetup={registerSingleAdmin}
+          onSuccess={(_role, openAdmin) => {
+            setActiveTab(openAdmin ? 'admin' : 'training');
+          }}
+        />
+      </>
     );
   }
 
@@ -256,6 +287,8 @@ export default function App() {
 
           {/* Zone 3: Compact Utility Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <PWAInstallButton lang={lang} />
+
             {/* Quick Mobile Settings & Separate Admin shortcuts */}
             {isAdmin && (
               <button
@@ -326,6 +359,9 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      {/* Offline Connectivity Banner */}
+      <OfflineIndicator lang={lang} />
 
       {/* Main Scrollable Viewport */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-32 lg:pb-16">

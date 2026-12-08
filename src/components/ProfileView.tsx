@@ -153,7 +153,8 @@ export function ProfileView({
                 </span>
               </div>
               <div className="text-xs text-slate-300 mt-0.5 truncate">
-                @{profile.username} · {profile.fitnessLevel} · {profile.goal}
+                {profile.phone ? `${profile.phone} · ` : `@${profile.username} · `}
+                {profile.fitnessLevel} · {profile.goal}
               </div>
             </div>
           </div>
