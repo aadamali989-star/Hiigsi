@@ -328,7 +328,7 @@ export default function App() {
       </header>
 
       {/* Main Scrollable Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:pb-12">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-32 lg:pb-16">
         {activeTab === 'training' && (
           <DashboardView
             lang={lang}
@@ -436,12 +436,12 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Fixed Mobile Bottom Navigation Bar */}
+      {/* Fixed Mobile Bottom Navigation Bar (raised to clear hosting badges) */}
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#0A1121]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe"
+        className="lg:hidden fixed bottom-[calc(2.75rem+env(safe-area-inset-bottom))] left-3 right-3 z-40 rounded-2xl bg-white/95 dark:bg-[#0A1121]/95 backdrop-blur-md border border-slate-200/90 dark:border-slate-700/80 shadow-xl shadow-slate-900/15 dark:shadow-black/45"
         aria-label="Mobile navigation"
       >
-        <div className="grid grid-cols-5 h-14 items-center">
+        <div className="grid grid-cols-5 h-14 items-center px-1">
           {mobileNav.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
